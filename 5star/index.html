@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The 5 Stars — Кулінарні пригоди Нубіка</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #2b4c22;
+            font-family: 'Rubik', sans-serif;
+        }
+        .pixel-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* Дерев'яна панель інвентарю з ліанами (стиль референсу) */
+        .wooden-hotbar {
+            background: linear-gradient(180deg, #7c4d2b 0%, #5c361b 50%, #442611 100%);
+            border: 4px solid #2a1507;
+            box-shadow: 0 8px 0 #1c0d04, inset 0 2px 0 #a36b41;
+            border-radius: 12px;
+            position: relative;
+        }
+        .hotbar-slot {
+            background: rgba(34, 17, 6, 0.72);
+            border: 2px solid #8c5832;
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.65);
+            border-radius: 8px;
+            transition: transform 0.12s ease, border-color 0.15s ease;
+        }
+        .hotbar-slot:hover {
+            border-color: #facc15;
+            transform: translateY(-2px);
+        }
+
+        /* Анімація кнопок */
+        .game-btn {
+            transition: all 0.12s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+        }
+
+        /* Кастомний скролбар для меню */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #2c1a0e;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #8c5832;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #b57647;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .pulse-btn {
+            animation: pulseGlow 1.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="relative">
+
+    <!-- Ігрове полотно -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Верхній лівий Debug + Ресторан HUD (як на скріншоті) -->
+    <div id="debugHud" class="fixed top-3 left-3 z-20 bg-black/75 border-2 border-white/15 rounded-xl p-3 text-white pointer-events-none backdrop-blur-xs shadow-lg max-w-[270px]">
+        <div class="pixel-font text-[9px] sm:text-[10px] leading-relaxed tracking-wider space-y-1 text-emerald-300">
+            <div id="hudFps">FPS: 60.0</div>
+            <div id="hudRam">RAM: 144.5 MB</div>
+            <div id="hudCoords">XYZ: 0, 0, 0</div>
+            <div id="hudBiome">BIOME: MEADOW</div>
+            <div id="hudTemp">TEMP: 18.5C</div>
+            <div id="hudRestName" class="text-amber-300 pt-1 border-t border-white/15">THE 5 STARS ★1</div>
+            <div id="hudMoney" class="text-yellow-400 text-[11px] sm:text-xs">БАЛАНС: $50</div>
+        </div>
+        <div class="mt-2 pt-2 border-t border-white/15 text-[11px] text-gray-200 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span id="hudOrderHint">Замовлення: Бургер з картоплею</span>
+        </div>
+    </div>
+
+    <!-- Верхній правий блок швидких кнопок -->
+    <div class="fixed top-3 right-3 z-20 flex flex-col sm:flex-row gap-2">
+        <button id="btnSound" title="Звук та музика" class="game-btn bg-amber-900/90 hover:bg-amber-800 text-amber-100 border-2 border-amber-500/60 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+            <span id="soundIcon">🔊</span> <span id="soundLabel" class="hidden sm:inline">Звук</span>
+        </button>
+        <button id="btnTeleportHome" class="game-btn bg-emerald-800/90 hover:bg-emerald-700 text-white border-2 border-emerald-400/60 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+            <span>🏠</span> <span class="hidden sm:inline">До ресторану</span>
+        </button>
+        <button id="btnOpenKitchen" class="game-btn pulse-btn bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-amber-950 border-2 border-yellow-200 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xl">
+            <span>🍳</span> <span>Кухня [C]</span>
+        </button>
+    </div>
+
+    <!-- Кнопка дії для мобільних та швидкого збору -->
+    <div class="fixed bottom-32 right-4 z-20 flex flex-col gap-2 sm:bottom-36">
+        <button id="btnHarvestAction" class="game-btn bg-lime-500 hover:bg-lime-400 text-lime-950 border-3 border-lime-200 w-14 h-14 sm:w-16 sm:h-16 rounded-full font-extrabold text-xs shadow-2xl flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-lg">🖐️</span>
+            <span class="text-[10px]">ЗІБРАТИ</span>
+        </button>
+    </div>
+
+    <!-- Нижній HUD: Смужки енергії, дерев'яний інвентар з ліанами та радар -->
+    <div class="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center w-[98%] max-w-[880px] pointer-events-none">
+        
+        <!-- Верхній ряд над інвентарем: Смужка енергії/ситості + Зірки ресторану -->
+        <div class="flex items-center justify-between w-full max-w-[640px] px-2 mb-1.5">
+            <!-- Смужки статусу як на референсі -->
+            <div class="flex flex-col gap-1 w-44 sm:w-56">
+                <!-- Ситість / Кулінарний запал -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-sm drop-shadow">🥖</span>
+                    <div class="flex-1 h-3 bg-stone-900/90 border-2 border-amber-950 rounded-full overflow-hidden p-0.5">
+                        <div id="barCookXp" class="h-full bg-gradient-to-r from-amber-300 to-yellow-500 rounded-full transition-all duration-300" style="width: 35%"></div>
+                    </div>
+                </div>
+                <!-- Енергія бігу -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-sm drop-shadow">⚡</span>
+                    <div class="flex-1 h-3 bg-stone-900/90 border-2 border-blue-950 rounded-full overflow-hidden p-0.5">
+                        <div id="barStamina" class="h-full bg-gradient-to-r from-sky-400 to-blue-600 rounded-full transition-all duration-150" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Зірковий рейтинг ресторану (5 листочків/зірок як у грі) -->
+            <div id="starRatingIcons" class="flex items-center gap-1 bg-black/45 px-2.5 py-1 rounded-full border border-white/15">
+                <!-- Генерується JS -->
+            </div>
+        </div>
+
+        <!-- Основний нижній рядок: Дерев'яний інвентар + Круглий радар -->
+        <div class="flex items-center justify-center gap-2 sm:gap-3 w-full pointer-events-auto">
+            
+            <!-- Дерев'яна панель з декоративними ліанами SVG -->
+            <div class="wooden-hotbar px-2 py-2 sm:px-3 sm:py-2.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-[82vw]">
+                <!-- Декоративні ліани зверху -->
+                <svg class="absolute -top-2 left-3 w-24 h-4 pointer-events-none" viewBox="0 0 100 16" fill="none">
+                    <path d="M2 8 Q 25 2, 48 9 T 95 6" stroke="#3f8f29" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="20" cy="5" r="3" fill="#65c445"/>
+                    <circle cx="52" cy="10" r="3.5" fill="#4ea832"/>
+                    <circle cx="80" cy="6" r="3" fill="#65c445"/>
+                </svg>
+                <svg class="absolute -bottom-2 right-5 w-28 h-4 pointer-events-none" viewBox="0 0 100 16" fill="none">
+                    <path d="M4 6 Q 30 13, 60 6 T 96 10" stroke="#3f8f29" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="32" cy="10" r="3" fill="#65c445"/>
+                    <circle cx="68" cy="6" r="3.5" fill="#4ea832"/>
+                </svg>
+
+                <!-- 10 слотів інгредієнтів -->
+                <div id="inventorySlots" class="flex items-center gap-1 sm:gap-1.5">
+                    <!-- Заповнюється динамічно -->
+                </div>
+            </div>
+
+            <!-- Круглий міні-радар (як у правому нижньому кутку скріншоту) -->
+            <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-[#3d2511] bg-[#24421d] shadow-xl overflow-hidden shrink-0">
+                <canvas id="radarCanvas" width="80" height="80" class="w-full h-full"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальне вікно Ресторану "The 5 Stars" -->
+    <div id="kitchenModal" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-5">
+        <div class="bg-[#2b190e] border-4 border-[#8c5832] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-amber-50">
+            
+            <!-- Шапка ресторану -->
+            <div class="bg-gradient-to-r from-[#4a2b16] via-[#633a1e] to-[#4a2b16] px-4 py-3.5 sm:px-6 border-b-4 border-[#221107] flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-2xl">
+                        🍽️
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h2 class="text-lg sm:text-xl font-extrabold text-amber-300 tracking-wide">Ресторан «The 5 Stars»</h2>
+                            <span id="modalStarsBadge" class="bg-amber-500 text-amber-950 text-xs font-extrabold px-2 py-0.5 rounded-full">★ 1 / 5</span>
+                        </div>
+                        <p class="text-xs text-amber-200/80">Готуй фірмові страви з зібраних інгредієнтів та розвивай кухню!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-black/40 border border-yellow-500/40 px-3 py-1.5 rounded-xl text-right">
+                        <div class="text-[10px] text-amber-200/70 uppercase">Каса</div>
+                        <div id="modalMoney" class="text-base sm:text-lg font-extrabold text-yellow-400">$50</div>
+                    </div>
+                    <button id="btnCloseKitchen" class="game-btn bg-red-600 hover:bg-red-500 text-white w-9 h-9 rounded-xl font-bold text-lg flex items-center justify-center cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Вкладки: Кухня (5 страв) та Прокачка кухні -->
+            <div class="flex border-b-2 border-[#4a2b16] bg-[#1f1109] px-4 pt-2 gap-2">
+                <button id="tabRecipes" class="px-4 py-2 rounded-t-xl font-bold text-sm bg-[#8c5832] text-white cursor-pointer transition">
+                    🍳 Меню та Кухня (5 страв)
+                </button>
+                <button id="tabUpgrades" class="px-4 py-2 rounded-t-xl font-bold text-sm bg-[#331d10] text-amber-200/75 hover:text-white cursor-pointer transition">
+                    ⚡ Прокачка кухні
+                </button>
+            </div>
+
+            <!-- Активне замовлення відвідувача -->
+            <div class="bg-amber-950/60 border-b border-amber-700/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🧑‍🍳</span>
+                    <span>Гість за столиком хоче: <strong id="modalSpecialOrder" class="text-yellow-300">Бургер з картоплею</strong></span>
+                </div>
+                <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-bold">
+                    Бонус +35% чайових!
+                </span>
+            </div>
+
+            <!-- Прогрес-бар приготування (видимий під час готування) -->
+            <div id="cookingProgressWrapper" class="hidden bg-[#1a0e07] px-5 py-3 border-b border-amber-600/40">
+                <div class="flex justify-between text-xs font-bold mb-1">
+                    <span id="cookingDishLabel" class="text-amber-300">Готуємо страву...</span>
+                    <span id="cookingPercent" class="text-yellow-400">0%</span>
+                </div>
+                <div class="w-full h-3.5 bg-black rounded-full overflow-hidden border border-amber-700 p-0.5">
+                    <div id="cookingProgressBar" class="h-full bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300 rounded-full transition-all duration-75" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Контент вкладок -->
+            <div id="modalBody" class="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1">
+                <!-- Генерується JS -->
+            </div>
+
+            <!-- Підвал підказок -->
+            <div class="bg-[#1b0f08] px-4 py-2.5 text-[11px] text-amber-200/70 flex flex-wrap justify-between items-center gap-2 border-t border-[#4a2b16]">
+                <span>💡 Порада: шукай 🐟 біля озер, 🍋 на лимонних деревах, 🥚 у гніздах та 🥫 у ящиках!</span>
+                <span>Керування: WASD / Стрілки / Клік по землі • [E] Збір • [C] Кухня</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вітальна картка-підказка при першому вході -->
+    <div id="welcomeToast" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 bg-[#2c1a0e]/95 border-2 border-amber-400 text-amber-50 px-4 py-3 rounded-2xl shadow-2xl max-w-md w-[92%] text-center transition-opacity duration-500">
+        <div class="font-extrabold text-amber-300 text-sm sm:text-base mb-1">👋 Вітаємо у «The 5 Stars»!</div>
+        <p class="text-xs text-amber-100/90 leading-relaxed">
+            Ти граєш за <b>Нубіка</b>! Збирай інгредієнти по нескінченному світу, готуй 5 страв у своєму ресторані та заробляй гроші на прокачку кухні!
+        </p>
+        <button id="btnDismissWelcome" class="mt-2.5 bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-xs px-4 py-1.5 rounded-xl cursor-pointer">
+            Поїхали готувати! 🍳
+        </button>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ПРОЦЕДУРНЕ ЗВУКОВЕ ОФОРМЛЕННЯ ТА МУЗИКА (AudioEngine - Web Audio API)
+         * ============================================================================
+         */
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.musicStarted = false;
+                this.musicTimer = null;
+                this.sizzleTimer = null;
+                this.pickupCombo = 0;
+                this.lastPickupTime = 0;
+                this.stepIndex = 0;
+                // Затишна пентатонічна мелодія в стилі калімби/маримби (C major pentatonic)
+                this.melodyNotes = [
+                    523.25, 659.25, 783.99, 659.25,
+                    587.33, 659.25, 523.25, 392.00,
+                    440.00, 523.25, 659.25, 783.99,
+                    880.00, 783.99, 659.25, 587.33
+                ];
+                this.bassNotes = [
+                    130.81, 0, 196.00, 0,
+                    146.83, 0, 196.00, 0,
+                    110.00, 0, 164.81, 0,
+                    174.61, 0, 196.00, 0
+                ];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                if (!this.musicStarted && this.enabled) {
+                    this.startMusicLoop();
+                }
+            }
+
+            setEnabled(val) {
+                this.enabled = val;
+                if (this.enabled) {
+                    this.init();
+                    if (!this.musicStarted) this.startMusicLoop();
+                } else {
+                    this.stopMusicLoop();
+                    this.stopCookingSizzle();
+                }
+            }
+
+            startMusicLoop() {
+                if (this.musicTimer) clearInterval(this.musicTimer);
+                this.musicStarted = true;
+                this.musicTimer = setInterval(() => {
+                    if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+                    const idx = this.stepIndex % this.melodyNotes.length;
+                    const nearRest = Math.hypot(state.player.x, state.player.y) < 7;
+                    const noteFreq = this.melodyNotes[idx] * (nearRest ? 1.0 : 1.0);
+                    const bassFreq = this.bassNotes[idx];
+
+                    // М'яка нота калімби
+                    this.playTone(noteFreq, nearRest ? 'triangle' : 'sine', 0.34, nearRest ? 0.032 : 0.024);
+
+                    // Теплий бас на сильні долі
+                    if (bassFreq > 0) {
+                        this.playTone(bassFreq, 'sine', 0.45, 0.03);
+                    }
+                    this.stepIndex++;
+                }, 460);
+            }
+
+            stopMusicLoop() {
+                if (this.musicTimer) {
+                    clearInterval(this.musicTimer);
+                    this.musicTimer = null;
+                }
+                this.musicStarted = false;
+            }
+
+            playTone(freq, type = 'triangle', duration = 0.12, vol = 0.12, slideTo = null) {
+                if (!this.enabled) return;
+                try {
+                    if (!this.ctx) this.init();
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                    }
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+
+            playNoise(duration = 0.08, vol = 0.05, filterFreq = 1200, filterType = 'bandpass') {
+                if (!this.enabled) return;
+                try {
+                    if (!this.ctx) this.init();
+                    const now = this.ctx.currentTime;
+                    const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = filterType;
+                    filter.frequency.setValueAtTime(filterFreq, now);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    noise.start(now);
+                } catch (e) {}
+            }
+
+            // Звук кроків по траві або дерев'яній терасі
+            step(terrain) {
+                if (!this.enabled) return;
+                if (terrain === 'plaza') {
+                    this.playTone(155 + Math.random() * 25, 'triangle', 0.045, 0.035, 95);
+                } else {
+                    this.playNoise(0.055, 0.028, 1750 + Math.random() * 450, 'bandpass');
+                }
+            }
+
+            // М'який клік інтерфейсу
+            uiClick() {
+                this.playTone(620, 'sine', 0.055, 0.07, 740);
+            }
+
+            // Дзвінкий підбір інгредієнта зі зростанням тону при комбо
+            pickup() {
+                const now = performance.now();
+                if (now - this.lastPickupTime < 2400) {
+                    this.pickupCombo = Math.min(8, this.pickupCombo + 1);
+                } else {
+                    this.pickupCombo = 0;
+                }
+                this.lastPickupTime = now;
+                const mult = Math.pow(1.07, this.pickupCombo);
+                this.playTone(520 * mult, 'sine', 0.09, 0.13, 880 * mult);
+                setTimeout(() => this.playTone(1046 * mult, 'triangle', 0.08, 0.07), 45);
+            }
+
+            // Старт готування + шипіння сковорідки
+            cookStart() {
+                this.playTone(240, 'sawtooth', 0.14, 0.07, 360);
+                this.startCookingSizzle();
+            }
+
+            startCookingSizzle() {
+                this.stopCookingSizzle();
+                this.sizzleTimer = setInterval(() => {
+                    if (!this.enabled || !state.isCooking) {
+                        this.stopCookingSizzle();
+                        return;
+                    }
+                    // Шипіння олії та булькання каструлі
+                    this.playNoise(0.16, 0.038, 2800 + Math.random() * 900, 'highpass');
+                    if (Math.random() < 0.45) {
+                        this.playTone(180 + Math.random() * 90, 'sine', 0.07, 0.03, 290);
+                    }
+                }, 220);
+            }
+
+            stopCookingSizzle() {
+                if (this.sizzleTimer) {
+                    clearInterval(this.sizzleTimer);
+                    this.sizzleTimer = null;
+                }
+            }
+
+            // Дзвоник подачі страви ("Дзінь!") + дзвін монет ("Ка-чінг!")
+            cookDone() {
+                this.stopCookingSizzle();
+                // Ресторанний дзвоник
+                this.playTone(1318.5, 'sine', 0.45, 0.14);
+                this.playTone(2637.0, 'sine', 0.35, 0.05);
+                // Касовий дзвін монет
+                setTimeout(() => this.playTone(987.77, 'triangle', 0.1, 0.12), 130);
+                setTimeout(() => this.playTone(1318.51, 'triangle', 0.25, 0.15), 220);
+            }
+
+            // Фанфари покращення кухні або нової зірки
+            upgrade() {
+                this.playTone(440, 'triangle', 0.11, 0.11);
+                setTimeout(() => this.playTone(554.37, 'triangle', 0.11, 0.11), 80);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.11, 0.11), 160);
+                setTimeout(() => this.playTone(880, 'triangle', 0.30, 0.16), 240);
+            }
+
+            error() {
+                this.playTone(175, 'sawtooth', 0.18, 0.09, 120);
+            }
+        }
+        const sfx = new AudioEngine();
+
+        /**
+         * ============================================================================
+         * КОНФІГУРАЦІЯ ІНГРЕДІЄНТІВ, 5 ФІРМОВИХ СТРАВ ТА ПРОКАЧКИ КУХНІ
+         * ============================================================================
+         */
+        const INGREDIENTS = {
+            meat:     { name: 'М\'ясо',        icon: '🥩', color: '#ef4444' },
+            bun:      { name: 'Булочка',       icon: '🍔', color: '#f59e0b' },
+            potato:   { name: 'Картопля',      icon: '🥔', color: '#d97706' },
+            fish:     { name: 'Свіжа риба',    icon: '🐟', color: '#38bdf8' },
+            lemon:    { name: 'Лимон',         icon: '🍋', color: '#facc15' },
+            rice:     { name: 'Рис',           icon: '🍚', color: '#f8fafc' },
+            soysauce: { name: 'Соєвий соус',   icon: '🍶', color: '#78350f' },
+            bread:    { name: 'Хліб',          icon: '🍞', color: '#eab308' },
+            butter:   { name: 'Масло',         icon: '🧈', color: '#fef08a' },
+            egg:      { name: 'Яйце',          icon: '🥚', color: '#fed7aa' },
+            noodles:  { name: 'Локшина рамен', icon: '🍜', color: '#fb923c' }
+        };
+
+        const INGREDIENT_KEYS = Object.keys(INGREDIENTS);
+
+        const DISHES = [
+            {
+                id: 'sandwich_egg',
+                name: 'Бутерброд з маслом та яйцем',
+                icon: '🍳',
+                desc: 'Хрусткий хліб із вершковим маслом та ніжним смаженим яйцем.',
+                recipe: { bread: 1, butter: 1, egg: 1 },
+                basePrice: 35,
+                cookTime: 2.5
+            },
+            {
+                id: 'burger_fries',
+                name: 'Бургер з картоплею',
+                icon: '🍔',
+                desc: 'Соковита котлета у пухкій булочці з порцією золотої картоплі.',
+                recipe: { bun: 1, meat: 1, potato: 1 },
+                basePrice: 55,
+                cookTime: 3.5
+            },
+            {
+                id: 'fish_lemon',
+                name: 'Риба з лимоном',
+                icon: '🐟',
+                desc: 'Запечене філе річкової риби з ароматними скибочками лимона.',
+                recipe: { fish: 1, lemon: 1, butter: 1 },
+                basePrice: 65,
+                cookTime: 3.8
+            },
+            {
+                id: 'sushi_soy',
+                name: 'Суші з соєвим соусом',
+                icon: '🍣',
+                desc: 'Ніжні роли зі свіжої риби та рису з витриманим соєвим соусом.',
+                recipe: { rice: 1, fish: 1, soysauce: 1 },
+                basePrice: 80,
+                cookTime: 4.2
+            },
+            {
+                id: 'ramen',
+                name: 'Рамен',
+                icon: '🍜',
+                desc: 'Наваристий бульйон з локшиною, м\'ясом, яйцем та соєвим соусом.',
+                recipe: { noodles: 1, meat: 1, egg: 1, soysauce: 1 },
+                basePrice: 115,
+                cookTime: 5.0
+            }
+        ];
+
+        const UPGRADES = [
+            {
+                id: 'stove',
+                name: 'Турбо-плита шефа',
+                icon: '🔥',
+                maxLevel: 5,
+                baseCost: 60,
+                costMult: 1.75,
+                desc: (lvl) => `Швидкість приготування страв +${(lvl - 1) * 22}% → +${lvl * 22}%`
+            },
+            {
+                id: 'interior',
+                name: 'Золотий посуд та інтер\'єр',
+                icon: '✨',
+                maxLevel: 5,
+                baseCost: 80,
+                costMult: 1.8,
+                desc: (lvl) => `Ціна всіх страв +${(lvl - 1) * 25}% → +${lvl * 25}% (на 2 рівні з'являється 2-й столик)`
+            },
+            {
+                id: 'boots',
+                name: 'Кросівки Нубіка',
+                icon: '👟',
+                maxLevel: 5,
+                baseCost: 50,
+                costMult: 1.65,
+                desc: (lvl) => `Швидкість бігу по світу +${(lvl - 1) * 15}% → +${lvl * 15}%`
+            },
+            {
+                id: 'magnet',
+                name: 'Магніт і великий рюкзак',
+                icon: '🧲',
+                maxLevel: 5,
+                baseCost: 70,
+                costMult: 1.7,
+                desc: (lvl) => `Більший радіус збору та шанс x2 врожаю (${lvl * 18}%)`
+            },
+            {
+                id: 'stars',
+                name: 'Зірковий рейтинг ресторану',
+                icon: '⭐',
+                maxLevel: 5,
+                baseCost: 150,
+                costMult: 2.1,
+                desc: (lvl) => `Підвищує статус «The 5 Stars» до ★${lvl + 1} та бонус замовлень!`
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * ІНІЦІАЛІЗАЦІЯ ПОЛОТНА ТА СТАНУ ГРИ
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const radarCanvas = document.getElementById('radarCanvas');
+        const radarCtx = radarCanvas.getContext('2d');
+
+        const TILE_W = 64;
+        const TILE_H = 32;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const state = {
+            money: 50,
+            starRating: 1,
+            dishesCooked: 0,
+            specialOrderDishId: 'burger_fries',
+            activeTab: 'recipes',
+            isCooking: false,
+            cookingDish: null,
+            cookingProgress: 0,
+            inventory: {
+                meat: 1,
+                bun: 1,
+                potato: 1,
+                fish: 0,
+                lemon: 0,
+                rice: 0,
+                soysauce: 0,
+                bread: 1,
+                butter: 1,
+                egg: 1,
+                noodles: 0
+            },
+            upgrades: {
+                stove: 1,
+                interior: 1,
+                boots: 1,
+                magnet: 1,
+                stars: 1
+            },
+            player: {
+                x: 2.5,
+                y: 2.5,
+                vx: 0,
+                vy: 0,
+                targetX: null,
+                targetY: null,
+                facing: 1, // 1 right, -1 left
+                walkCycle: 0,
+                lastStepPhase: 0,
+                stamina: 100
+            },
+            camera: {
+                x: 2.5,
+                y: 2.5
+            },
+            particles: [],
+            floatingTexts: [],
+            collectedNodes: new Map(), // "gx,gy" -> respawnTimestamp
+            guests: [
+                { angle: 0, seatIdx: 0, bob: 0, color: '#ec4899', hat: '#fef08a' },
+                { angle: 2, seatIdx: 1, bob: 1.5, color: '#3b82f6', hat: '#ffffff' }
+            ]
+        };
+
+        /**
+         * ============================================================================
+         * ПРОЦЕДУРНА ГЕНЕРАЦІЯ СВІТУ (Deterministic Noise & Chunks)
+         * ============================================================================
+         */
+        const WORLD_SEED = Math.floor(Math.random() * 99999) + 1337;
+
+        function hash2D(x, y) {
+            let n = Math.sin(x * 127.1 + y * 311.7 + WORLD_SEED * 0.13) * 43758.5453123;
+            return n - Math.floor(n);
+        }
+
+        function valueNoise(x, y) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const fx = x - ix;
+            const fy = y - iy;
+            const ux = fx * fx * (3 - 2 * fx);
+            const uy = fy * fy * (3 - 2 * fy);
+
+            const a = hash2D(ix, iy);
+            const b = hash2D(ix + 1, iy);
+            const c = hash2D(ix, iy + 1);
+            const d = hash2D(ix + 1, iy + 1);
+
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function fbm(x, y) {
+            return valueNoise(x * 0.08, y * 0.08) * 0.65 + valueNoise(x * 0.22, y * 0.22) * 0.35;
+        }
+
+        // Отримати інформацію про тайл світу за координатами сітки (gx, gy)
+        function getTileData(gx, gy) {
+            const distFromSpawn = Math.hypot(gx, gy);
+
+            // Центральна зона ресторану "The 5 Stars" (очищена галявина)
+            if (distFromSpawn < 5.2) {
+                const isPath = (Math.abs(gx) <= 1 && gy >= 0 && gy <= 5) || (Math.abs(gx) <= 3 && Math.abs(gy) <= 3);
+                return {
+                    biome: 'RESTAURANT',
+                    terrain: isPath ? 'plaza' : 'grass',
+                    prop: null,
+                    ingredient: null
+                };
+            }
+
+            const n = fbm(gx, gy);
+            const moisture = fbm(gx + 400, gy - 400);
+            const rProp = hash2D(gx * 3 + 7, gy * 5 - 11);
+            const rTreeType = hash2D(gx * 13 + 3, gy * 17 - 5);
+            const rItem = hash2D(gx * 11 - 3, gy * 7 + 19);
+
+            // Водойми (ставки та річки)
+            if (n < 0.30) {
+                // Біля берега часто спавниться риба або рис
+                let ing = null;
+                if (rItem < 0.14) ing = 'fish';
+                else if (rItem < 0.21) ing = 'rice';
+                return {
+                    biome: 'RIVER',
+                    terrain: 'water',
+                    prop: rProp < 0.12 ? 'lilypad' : null,
+                    ingredient: ing
+                };
+            }
+
+            // Піщаний/вологий берег біля води
+            if (n < 0.36) {
+                let ing = null;
+                if (rItem < 0.16) ing = 'rice';
+                else if (rItem < 0.26) ing = 'fish';
+                return {
+                    biome: 'RIVER',
+                    terrain: 'sand',
+                    prop: rProp < 0.15 ? 'rock' : null,
+                    ingredient: ing
+                };
+            }
+
+            // Лісовий біом: пишні ялини, розлогі дуби та золоті клени
+            if (moisture > 0.54) {
+                let prop = null;
+                let ing = null;
+
+                if (rProp < 0.19) {
+                    if (rTreeType < 0.52) prop = 'tree_pine';
+                    else if (rTreeType < 0.84) prop = 'tree_oak';
+                    else prop = 'tree_maple';
+                }
+                else if (rProp < 0.31) prop = 'bush';
+                else if (rProp < 0.36) prop = 'rock';
+                else if (rProp < 0.42) prop = 'mushroom';
+
+                // Інгредієнти лісу
+                if (!prop || prop === 'bush' || prop === 'mushroom') {
+                    if (rItem < 0.035) ing = 'lemon';
+                    else if (rItem < 0.068) ing = 'egg';
+                    else if (rItem < 0.098) ing = 'soysauce';
+                    else if (rItem < 0.128) ing = 'noodles';
+                    else if (rItem < 0.155) ing = 'meat';
+                }
+
+                return {
+                    biome: 'FOREST',
+                    terrain: 'forest_grass',
+                    prop,
+                    ingredient: ing
+                };
+            }
+
+            // Сонячні луки (MEADOW): золоті клени, розлогі дуби та поодинокі ялини
+            let prop = null;
+            let ing = null;
+            if (rProp < 0.095) {
+                if (rTreeType < 0.44) prop = 'tree_maple';
+                else if (rTreeType < 0.82) prop = 'tree_oak';
+                else prop = 'tree_pine';
+            }
+            else if (rProp < 0.18) prop = 'bush';
+            else if (rProp < 0.22) prop = 'rock';
+            else if (rProp < 0.27) prop = 'mushroom';
+
+            if (!prop || prop === 'bush') {
+                if (rItem < 0.038) ing = 'potato';
+                else if (rItem < 0.074) ing = 'meat';
+                else if (rItem < 0.108) ing = 'bun';
+                else if (rItem < 0.142) ing = 'bread';
+                else if (rItem < 0.174) ing = 'butter';
+                else if (rItem < 0.200) ing = 'egg';
+            }
+
+            return {
+                biome: 'MEADOW',
+                terrain: 'grass',
+                prop,
+                ingredient: ing
+            };
+        }
+
+        function hasActiveIngredient(gx, gy, tile) {
+            if (!tile || !tile.ingredient) return false;
+            const respawnAt = state.collectedNodes.get(`${gx},${gy}`);
+            if (!respawnAt) return true;
+            if (Date.now() >= respawnAt) {
+                state.collectedNodes.delete(`${gx},${gy}`);
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * ============================================================================
+         * ІЗОМЕТРИЧНІ ПЕРЕТВОРЕННЯ ТА МАЛЮВАННЯ ТАЙЛІВ / ДЕКОРУ
+         * ============================================================================
+         */
+        function worldToScreen(wx, wy) {
+            const dx = wx - state.camera.x;
+            const dy = wy - state.camera.y;
+            return {
+                x: canvas.width / 2 + (dx - dy) * (TILE_W / 2),
+                y: canvas.height / 2 + (dx + dy) * (TILE_H / 2)
+            };
+        }
+
+        function screenToWorld(sx, sy) {
+            const rx = (sx - canvas.width / 2) / (TILE_W / 2);
+            const ry = (sy - canvas.height / 2) / (TILE_H / 2);
+            return {
+                x: state.camera.x + (rx + ry) / 2,
+                y: state.camera.y + (ry - rx) / 2
+            };
+        }
+
+        function drawIsoTile(sx, sy, gx, gy, terrain) {
+            const checker = (Math.abs(gx) + Math.abs(gy)) % 2 === 0;
+            let fill = checker ? '#4c9433' : '#43872b';
+
+            if (terrain === 'forest_grass') {
+                fill = checker ? '#3a7826' : '#326b20';
+            } else if (terrain === 'sand') {
+                fill = checker ? '#e5c687' : '#d9b875';
+            } else if (terrain === 'plaza') {
+                fill = checker ? '#b88356' : '#a67246';
+            } else if (terrain === 'water') {
+                const wave = Math.sin(performance.now() * 0.003 + gx * 0.8 + gy * 0.6) * 8;
+                fill = checker ? `rgb(37, ${115 + wave}, 215)` : `rgb(30, ${102 + wave}, 198)`;
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - TILE_H / 2);
+            ctx.lineTo(sx + TILE_W / 2, sy);
+            ctx.lineTo(sx, sy + TILE_H / 2);
+            ctx.lineTo(sx - TILE_W / 2, sy);
+            ctx.closePath();
+
+            ctx.fillStyle = fill;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Дрібні травинки на землі для живої фактури
+            if ((terrain === 'grass' || terrain === 'forest_grass') && hash2D(gx * 9, gy * 11) < 0.25) {
+                ctx.fillStyle = '#65b844';
+                ctx.fillRect(sx - 3, sy - 2, 2, 3);
+                ctx.fillRect(sx + 2, sy + 1, 2, 3);
+            }
+        }
+
+        function drawBush(sx, sy) {
+            ctx.fillStyle = 'rgba(15, 35, 10, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 16, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const puffs = [
+                { ox: -8, oy: -4, r: 10, c: '#3a7a23' },
+                { ox: 8,  oy: -4, r: 10, c: '#336e1e' },
+                { ox: 0,  oy: -9, r: 12, c: '#4c992e' }
+            ];
+            for (const p of puffs) {
+                ctx.beginPath();
+                ctx.arc(sx + p.ox, sy + p.oy, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = p.c;
+                ctx.fill();
+                ctx.strokeStyle = '#18360e';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+            }
+            // Ягідки на кущі
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(sx - 4, sy - 9, 2.5, 2.5);
+            ctx.fillRect(sx + 5, sy - 6, 2.5, 2.5);
+        }
+
+        // ============================================================================
+        // 3 ВИДИ ГАРНИХ ДЕТАЛІЗОВАНИХ ДЕРЕВ (Ялина, Розлогий Дуб, Золотий Клен)
+        // ============================================================================
+
+        // 1. Пишна лісова ялина (багатоярусна хвоя, тіні, світлі верхівки, фактурний стовбур)
+        function drawPineTree(sx, sy, sway = 0) {
+            // М'яка тінь на траві
+            ctx.fillStyle = 'rgba(12, 32, 8, 0.40)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 22, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Стовбур із корою та корінням
+            ctx.fillStyle = '#5c3317';
+            ctx.strokeStyle = '#241105';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx - 6, sy + 1);
+            ctx.lineTo(sx - 4, sy - 16);
+            ctx.lineTo(sx + 4, sy - 16);
+            ctx.lineTo(sx + 6, sy + 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Світла смужка кори
+            ctx.fillStyle = '#7c4724';
+            ctx.fillRect(sx - 2, sy - 14, 2, 13);
+
+            // 4 пишні яруси хвої з легким похитуванням від вітру
+            const tiers = [
+                { y: sy - 10, w: 26, h: 24, dark: '#1e4616', main: '#2c6320', light: '#3d822d', s: sway * 0.3 },
+                { y: sy - 23, w: 22, h: 23, dark: '#24521b', main: '#357527', light: '#489636', s: sway * 0.55 },
+                { y: sy - 36, w: 17, h: 21, dark: '#2c6121', main: '#3f8730', light: '#55ab41', s: sway * 0.8 },
+                { y: sy - 48, w: 11, h: 18, dark: '#347028', main: '#4b9c39', light: '#65bf50', s: sway * 1.05 }
+            ];
+
+            for (const t of tiers) {
+                const tx = sx + t.s;
+                // Основний контур ярусу з хвилястим низом
+                ctx.beginPath();
+                ctx.moveTo(tx, t.y - t.h);
+                ctx.lineTo(tx + t.w, t.y - 2);
+                ctx.lineTo(tx + t.w * 0.45, t.y + 2);
+                ctx.lineTo(tx, t.y - 1);
+                ctx.lineTo(tx - t.w * 0.45, t.y + 2);
+                ctx.lineTo(tx - t.w, t.y - 2);
+                ctx.closePath();
+
+                ctx.fillStyle = t.main;
+                ctx.fill();
+                ctx.strokeStyle = '#142b0e';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Тіньова права частина ярусу
+                ctx.beginPath();
+                ctx.moveTo(tx, t.y - t.h + 2);
+                ctx.lineTo(tx + t.w - 2, t.y - 2);
+                ctx.lineTo(tx + t.w * 0.45, t.y + 1);
+                ctx.lineTo(tx, t.y - 2);
+                ctx.closePath();
+                ctx.fillStyle = t.dark;
+                ctx.fill();
+
+                // Сонячні бліки на лівій стороні гілок
+                ctx.fillStyle = t.light;
+                ctx.beginPath();
+                ctx.moveTo(tx - 1, t.y - t.h + 3);
+                ctx.lineTo(tx - t.w * 0.65, t.y - 3);
+                ctx.lineTo(tx - t.w * 0.25, t.y - 3);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        // 2. Розлогий дуб (пишна багатошарова крона з освітленими шапками листя та могутнім стовбуром)
+        function drawOakTree(sx, sy, sway = 0) {
+            // Тінь під кроною
+            ctx.fillStyle = 'rgba(12, 32, 8, 0.42)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 26, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Могутній стовбур дуба з корінням
+            ctx.fillStyle = '#573218';
+            ctx.strokeStyle = '#241206';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx - 9, sy + 2);
+            ctx.quadraticCurveTo(sx - 5, sy - 10, sx - 6, sy - 24);
+            ctx.lineTo(sx + 6, sy - 24);
+            ctx.quadraticCurveTo(sx + 5, sy - 10, sx + 9, sy + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Фактура кори
+            ctx.fillStyle = '#754624';
+            ctx.fillRect(sx - 3, sy - 20, 2.5, 18);
+
+            const cx = sx + sway;
+            const cy = sy - 34;
+
+            // Задні/нижні тіньові пучки листя
+            const backClusters = [
+                { ox: -15, oy: 6, r: 13, c: '#2d5c1e' },
+                { ox: 15,  oy: 6, r: 13, c: '#264f19' },
+                { ox: 0,   oy: 9, r: 14, c: '#29541b' }
+            ];
+            for (const b of backClusters) {
+                ctx.beginPath();
+                ctx.arc(cx + b.ox, cy + b.oy, b.r, 0, Math.PI * 2);
+                ctx.fillStyle = b.c;
+                ctx.fill();
+                ctx.strokeStyle = '#152e0d';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Основна пишна крона дуба
+            const midClusters = [
+                { ox: -13, oy: -2, r: 14, c: '#438229' },
+                { ox: 13,  oy: -2, r: 14, c: '#387021' },
+                { ox: 0,   oy: -11, r: 16, c: '#4c912f' },
+                { ox: 0,   oy: 1,  r: 13, c: '#438229' }
+            ];
+            for (const m of midClusters) {
+                ctx.beginPath();
+                ctx.arc(cx + m.ox, cy + m.oy, m.r, 0, Math.PI * 2);
+                ctx.fillStyle = m.c;
+                ctx.fill();
+                ctx.strokeStyle = '#18360f';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Світло-салатові сонячні шапки зверху
+            const highlights = [
+                { ox: -11, oy: -6, r: 7 },
+                { ox: -2,  oy: -15, r: 9 },
+                { ox: 10,  oy: -6, r: 6 }
+            ];
+            ctx.fillStyle = '#6ec244';
+            for (const h of highlights) {
+                ctx.beginPath();
+                ctx.arc(cx + h.ox, cy + h.oy, h.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // 3. Золотий осінній клен (яскрава помаранчево-бурштинова крона + опале листя навколо)
+        function drawMapleTree(sx, sy, sway = 0) {
+            // Тінь + розсипані золоті листочки на траві
+            ctx.fillStyle = 'rgba(20, 30, 8, 0.36)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 23, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Опале осіннє листя навколо стовбура
+            const fallen = [
+                { ox: -14, oy: 4, c: '#f97316' },
+                { ox: -8,  oy: 7, c: '#facc15' },
+                { ox: 11,  oy: 5, c: '#ea580c' },
+                { ox: 16,  oy: 2, c: '#fbbf24' },
+                { ox: -3,  oy: 8, c: '#f97316' }
+            ];
+            for (const f of fallen) {
+                ctx.fillStyle = f.c;
+                ctx.fillRect(sx + f.ox, sy + f.oy, 3, 2);
+            }
+
+            // Витончений темний стовбур клена
+            ctx.fillStyle = '#4a2816';
+            ctx.strokeStyle = '#1f0f07';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx - 6, sy + 1);
+            ctx.lineTo(sx - 4, sy - 22);
+            ctx.lineTo(sx + 4, sy - 22);
+            ctx.lineTo(sx + 6, sy + 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const cx = sx + sway * 1.1;
+            const cy = sy - 33;
+
+            // Насичена теракотово-помаранчева основа крони
+            const baseLobes = [
+                { ox: -14, oy: 4,  r: 12, c: '#c2410c' },
+                { ox: 14,  oy: 4,  r: 12, c: '#9a3412' },
+                { ox: 0,   oy: 6,  r: 13, c: '#c2410c' }
+            ];
+            for (const b of baseLobes) {
+                ctx.beginPath();
+                ctx.arc(cx + b.ox, cy + b.oy, b.r, 0, Math.PI * 2);
+                ctx.fillStyle = b.c;
+                ctx.fill();
+                ctx.strokeStyle = '#431407';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Яскраво-помаранчева середня крона
+            const midLobes = [
+                { ox: -11, oy: -4,  r: 13, c: '#ea580c' },
+                { ox: 11,  oy: -4,  r: 13, c: '#d97706' },
+                { ox: 0,   oy: -12, r: 15, c: '#f97316' }
+            ];
+            for (const m of midLobes) {
+                ctx.beginPath();
+                ctx.arc(cx + m.ox, cy + m.oy, m.r, 0, Math.PI * 2);
+                ctx.fillStyle = m.c;
+                ctx.fill();
+                ctx.strokeStyle = '#431407';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Золотисто-жовті верхівки листя
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(cx - 4, cy - 15, 7, 0, Math.PI * 2);
+            ctx.arc(cx + 6, cy - 9, 5.5, 0, Math.PI * 2);
+            ctx.arc(cx - 11, cy - 7, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Малювання темного каміння (як на скріншоті)
+        function drawRock(sx, sy) {
+            ctx.fillStyle = 'rgba(15, 25, 15, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 14, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const stones = [
+                { ox: -5, oy: -4, r: 8, c: '#57534e' },
+                { ox: 6,  oy: -3, r: 7, c: '#44403c' },
+                { ox: 0,  oy: -9, r: 7, c: '#78716c' }
+            ];
+            for (const s of stones) {
+                ctx.beginPath();
+                ctx.arc(sx + s.ox, sy + s.oy, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = s.c;
+                ctx.fill();
+                ctx.strokeStyle = '#1c1917';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        // Малювання маленького червоного мухомора (як на референсі)
+        function drawMushroom(sx, sy) {
+            ctx.fillStyle = '#f5f5f4';
+            ctx.fillRect(sx - 1.5, sy - 5, 3, 5);
+            ctx.beginPath();
+            ctx.arc(sx, sy - 6, 5, Math.PI, 0);
+            ctx.fillStyle = '#dc2626';
+            ctx.fill();
+            ctx.strokeStyle = '#450a0a';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - 2, sy - 8, 1.5, 1.5);
+            ctx.fillRect(sx + 1, sy - 7, 1.5, 1.5);
+        }
+
+        // Малювання ресторану "The 5 Stars" у центрі світу (0, 0)
+        function drawRestaurant(sx, sy) {
+            const stars = state.upgrades.stars;
+            const interior = state.upgrades.interior;
+
+            // Фундамент / дерев'яна тераса
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 58);
+            ctx.lineTo(sx + 84, sy - 16);
+            ctx.lineTo(sx, sy + 26);
+            ctx.lineTo(sx - 84, sy - 16);
+            ctx.closePath();
+            ctx.fillStyle = '#7c4d2b';
+            ctx.fill();
+            ctx.strokeStyle = '#2d1606';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Стіни затишного ресторану
+            ctx.fillStyle = '#fef3c7';
+            ctx.strokeStyle = '#451a03';
+            ctx.lineWidth = 2.5;
+            ctx.fillRect(sx - 46, sy - 76, 92, 54);
+            ctx.strokeRect(sx - 46, sy - 76, 92, 54);
+
+            // Дерев'яні балки
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(sx - 46, sy - 76, 8, 54);
+            ctx.fillRect(sx + 38, sy - 76, 8, 54);
+
+            // Двері ресторану
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(sx - 12, sy - 50, 24, 28);
+            ctx.strokeRect(sx - 12, sy - 50, 24, 28);
+
+            // Світяться вікна
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(sx - 34, sy - 56, 16, 16);
+            ctx.strokeRect(sx - 34, sy - 56, 16, 16);
+            ctx.fillRect(sx + 18, sy - 56, 16, 16);
+            ctx.strokeRect(sx + 18, sy - 56, 16, 16);
+
+            // Смугастий козирок (червоно-білий або золотистий при прокачці)
+            const stripeCount = 6;
+            const awningW = 104;
+            const stepW = awningW / stripeCount;
+            for (let i = 0; i < stripeCount; i++) {
+                ctx.fillStyle = (i % 2 === 0) ? (interior >= 3 ? '#f59e0b' : '#dc2626') : '#fffbeb';
+                ctx.fillRect(sx - awningW / 2 + i * stepW, sy - 86, stepW, 14);
+                ctx.strokeRect(sx - awningW / 2 + i * stepW, sy - 86, stepW, 14);
+            }
+
+            // Дах ресторану
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 114);
+            ctx.lineTo(sx + 54, sy - 86);
+            ctx.lineTo(sx - 54, sy - 86);
+            ctx.closePath();
+            ctx.fillStyle = '#b91c1c';
+            ctx.fill();
+            ctx.stroke();
+
+            // Вивіска "THE 5 STARS"
+            ctx.fillStyle = '#1c1917';
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(sx - 52, sy - 134, 104, 22, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 10px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('THE 5 STARS', sx, sy - 122);
+
+            // Зірочки під вивіскою
+            let starStr = '';
+            for (let i = 0; i < 5; i++) starStr += i < stars ? '★' : '☆';
+            ctx.font = '10px sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(starStr, sx, sy - 114);
+
+            // Зовнішній столик з відвідувачем (якщо прокачано інтер'єр >= 2, додається 2-й столик)
+            const tables = [{ tx: sx - 52, ty: sy - 6 }];
+            if (interior >= 2) tables.push({ tx: sx + 52, ty: sy - 6 });
+
+            tables.forEach((tb, idx) => {
+                // Гість за столиком
+                const g = state.guests[idx % state.guests.length];
+                const bob = Math.sin(performance.now() * 0.004 + g.bob) * 2;
+                ctx.fillStyle = g.color;
+                ctx.fillRect(tb.tx - 6, tb.ty - 22 + bob, 12, 12);
+                ctx.strokeRect(tb.tx - 6, tb.ty - 22 + bob, 12, 12);
+                // Голова гостя
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath();
+                ctx.arc(tb.tx, tb.ty - 27 + bob, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Круглий столик зі скатертиною
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(tb.tx, tb.ty - 6, 13, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // Підказка взаємодії біля ресторану
+            const distToPlayer = Math.hypot(state.player.x, state.player.y);
+            if (distToPlayer < 4.5) {
+                ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                ctx.beginPath();
+                ctx.roundRect(sx - 68, sy + 18, 136, 22, 8);
+                ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 11px Rubik, sans-serif';
+                ctx.fillText('🍳 [C] Відкрити кухню', sx, sy + 33);
+            }
+
+            ctx.restore();
+        }
+
+        // Малювання персонажа НУБІКА (жовта голова і руки, синій торс, зелені штани)
+        function drawNoobik(sx, sy) {
+            const p = state.player;
+            const isMoving = Math.hypot(p.vx, p.vy) > 0.05;
+            const bounce = isMoving ? Math.abs(Math.sin(p.walkCycle)) * 4 : Math.sin(performance.now() * 0.004) * 1;
+            const legSwing = isMoving ? Math.sin(p.walkCycle) * 4 : 0;
+
+            ctx.save();
+            // Тінь під Нубіком
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 11, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const baseY = sy - bounce;
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#1c1917';
+
+            // Зелені штани (ліва і права нога)
+            ctx.fillStyle = '#65a30d'; // Classic Noob Green
+            ctx.fillRect(sx - 6, baseY - 10 + legSwing * 0.5, 5, 10);
+            ctx.strokeRect(sx - 6, baseY - 10 + legSwing * 0.5, 5, 10);
+
+            ctx.fillRect(sx + 1, baseY - 10 - legSwing * 0.5, 5, 10);
+            ctx.strokeRect(sx + 1, baseY - 10 - legSwing * 0.5, 5, 10);
+
+            // Синя футболка (торс)
+            ctx.fillStyle = '#2563eb'; // Classic Noob Blue
+            ctx.fillRect(sx - 7, baseY - 22, 14, 12);
+            ctx.strokeRect(sx - 7, baseY - 22, 14, 12);
+
+            // Жовті руки
+            ctx.fillStyle = '#facc15'; // Classic Noob Yellow
+            ctx.fillRect(sx - 11, baseY - 21 - legSwing * 0.4, 4, 10);
+            ctx.strokeRect(sx - 11, baseY - 21 - legSwing * 0.4, 4, 10);
+
+            ctx.fillRect(sx + 7, baseY - 21 + legSwing * 0.4, 4, 10);
+            ctx.strokeRect(sx + 7, baseY - 21 + legSwing * 0.4, 4, 10);
+
+            // Жовта квадратно-закруглена голова Нубіка
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.roundRect(sx - 7.5, baseY - 35, 15, 13, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Класична усмішка та очі Нубіка (':]')
+            const eyeOffset = p.facing * 1.5;
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(sx - 3.5 + eyeOffset, baseY - 31, 2, 2.5);
+            ctx.fillRect(sx + 1.5 + eyeOffset, baseY - 31, 2, 2.5);
+
+            ctx.beginPath();
+            ctx.arc(sx + eyeOffset, baseY - 26.5, 3, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+
+            // Маленький кухарський ковпак (з'являється коли 2+ зірки!)
+            if (state.upgrades.stars >= 2) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(sx - 6, baseY - 40, 12, 5);
+                ctx.strokeRect(sx - 6, baseY - 40, 12, 5);
+                ctx.beginPath();
+                ctx.arc(sx, baseY - 41, 6, Math.PI, 0);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // Малювання інгредієнта на карті з підсвіткою
+        function drawIngredientNode(sx, sy, ingId, distToPlayer) {
+            const info = INGREDIENTS[ingId];
+            if (!info) return;
+            const floatY = Math.sin(performance.now() * 0.005 + sx * 0.1) * 3;
+            const collectRadius = 1.45 + (state.upgrades.magnet - 1) * 0.32;
+            const isNear = distToPlayer <= collectRadius;
+
+            // Сяюче кільце на землі
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, isNear ? 16 : 12, isNear ? 8 : 6, 0, 0, Math.PI * 2);
+            ctx.fillStyle = isNear ? 'rgba(250, 204, 21, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+            ctx.fill();
+            if (isNear) {
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Іконка продукту
+            ctx.font = '18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(info.icon, sx, sy - 10 + floatY);
+
+            // Підпис назви, коли гравець поруч
+            if (isNear) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+                ctx.beginPath();
+                ctx.roundRect(sx - 44, sy - 34 + floatY, 88, 16, 6);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 10px Rubik, sans-serif';
+                ctx.fillText(`[E] ${info.name}`, sx, sy - 26 + floatY);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * ЗБІР ІНГРЕДІЄНТІВ ТА ЕФЕКТИ
+         * ============================================================================
+         */
+        function addFloatingText(wx, wy, text, color = '#fde047') {
+            state.floatingTexts.push({
+                wx, wy,
+                text,
+                color,
+                life: 1.2,
+                maxLife: 1.2
+            });
+        }
+
+        function spawnParticles(wx, wy, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+                const sp = 1.2 + Math.random() * 2.2;
+                state.particles.push({
+                    wx, wy,
+                    vx: Math.cos(a) * sp,
+                    vy: Math.sin(a) * sp,
+                    vz: 2 + Math.random() * 2,
+                    z: 0.3,
+                    color,
+                    life: 0.55
+                });
+            }
+        }
+
+        function tryHarvestNearby() {
+            const px = Math.round(state.player.x);
+            const py = Math.round(state.player.y);
+            const collectRadius = 1.55 + (state.upgrades.magnet - 1) * 0.35;
+            let harvestedAny = false;
+
+            for (let gx = px - 3; gx <= px + 3; gx++) {
+                for (let gy = py - 3; gy <= py + 3; gy++) {
+                    const dist = Math.hypot(gx - state.player.x, gy - state.player.y);
+                    if (dist <= collectRadius) {
+                        const tile = getTileData(gx, gy);
+                        if (hasActiveIngredient(gx, gy, tile)) {
+                            const ingId = tile.ingredient;
+                            const info = INGREDIENTS[ingId];
+                            // Бонусний шанс подвійного врожаю від прокачки рюкзака/магніту
+                            const doubleChance = (state.upgrades.magnet - 1) * 0.18;
+                            const amount = Math.random() < doubleChance ? 2 : 1;
+
+                            state.inventory[ingId] = (state.inventory[ingId] || 0) + amount;
+                            // Відновлення ресурсу через 18 секунд
+                            state.collectedNodes.set(`${gx},${gy}`, Date.now() + 18000);
+
+                            sfx.pickup();
+                            spawnParticles(gx, gy, info.color, 10);
+                            addFloatingText(gx, gy, `+${amount} ${info.name} ${info.icon}`, '#fef08a');
+                            harvestedAny = true;
+                        }
+                    }
+                }
+            }
+
+            if (harvestedAny) {
+                renderInventoryUI();
+                if (!document.getElementById('kitchenModal').classList.contains('hidden')) {
+                    renderModalContent();
+                }
+            } else {
+                // Якщо гравець біля ресторану — відкрити кухню
+                if (Math.hypot(state.player.x, state.player.y) < 4.5) {
+                    openKitchenModal();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * ІНТЕРФЕЙС КУХНІ, РЕЦЕПТІВ ТА ПРОКАЧКИ ("THE 5 STARS")
+         * ============================================================================
+         */
+        function getPayoutMultiplier() {
+            return 1 + (state.upgrades.interior - 1) * 0.25;
+        }
+
+        function getCookSpeedMultiplier() {
+            return 1 + (state.upgrades.stove - 1) * 0.22;
+        }
+
+        function calculateDishPrice(dish) {
+            let price = Math.round(dish.basePrice * getPayoutMultiplier());
+            if (dish.id === state.specialOrderDishId) {
+                const starBonus = 1.35 + (state.upgrades.stars - 1) * 0.10;
+                price = Math.round(price * starBonus);
+            }
+            return price;
+        }
+
+        function canCookDish(dish) {
+            for (const [ingId, reqCount] of Object.entries(dish.recipe)) {
+                if ((state.inventory[ingId] || 0) < reqCount) return false;
+            }
+            return true;
+        }
+
+        function pickNextSpecialOrder() {
+            const others = DISHES.filter(d => d.id !== state.specialOrderDishId);
+            const next = others[Math.floor(Math.random() * others.length)];
+            state.specialOrderDishId = next.id;
+            updateTopHud();
+        }
+
+        function startCookingDish(dishId) {
+            if (state.isCooking) return;
+            const dish = DISHES.find(d => d.id === dishId);
+            if (!dish || !canCookDish(dish)) {
+                sfx.error();
+                return;
+            }
+
+            // Списати інгредієнти
+            for (const [ingId, reqCount] of Object.entries(dish.recipe)) {
+                state.inventory[ingId] -= reqCount;
+            }
+            renderInventoryUI();
+
+            state.isCooking = true;
+            state.cookingDish = dish;
+            state.cookingProgress = 0;
+            sfx.cookStart();
+
+            const wrap = document.getElementById('cookingProgressWrapper');
+            const label = document.getElementById('cookingDishLabel');
+            wrap.classList.remove('hidden');
+            label.textContent = `${dish.icon} Готуємо: ${dish.name}...`;
+            renderModalContent();
+        }
+
+        function finishCookingDish() {
+            const dish = state.cookingDish;
+            if (!dish) return;
+
+            const earned = calculateDishPrice(dish);
+            state.money += earned;
+            state.dishesCooked += 1;
+
+            if (dish.id === state.specialOrderDishId) {
+                pickNextSpecialOrder();
+            }
+
+            state.isCooking = false;
+            state.cookingDish = null;
+            state.cookingProgress = 0;
+
+            document.getElementById('cookingProgressWrapper').classList.add('hidden');
+            sfx.cookDone();
+            spawnParticles(0, 0, '#facc15', 16);
+            addFloatingText(0, -0.5, `+$${earned} (${dish.name})`, '#4ade80');
+
+            updateTopHud();
+            renderModalContent();
+        }
+
+        function buyUpgrade(upgId) {
+            const upg = UPGRADES.find(u => u.id === upgId);
+            if (!upg) return;
+            const curLvl = state.upgrades[upgId];
+            if (curLvl >= upg.maxLevel) return;
+
+            const cost = Math.round(upg.baseCost * Math.pow(upg.costMult, curLvl - 1));
+            if (state.money < cost) {
+                sfx.error();
+                return;
+            }
+
+            state.money -= cost;
+            state.upgrades[upgId] = curLvl + 1;
+            if (upgId === 'stars') {
+                state.starRating = state.upgrades.stars;
+            }
+
+            sfx.upgrade();
+            spawnParticles(0, 0, '#38bdf8', 18);
+            addFloatingText(0, -1, `Покращено: ${upg.name}!`, '#38bdf8');
+            updateTopHud();
+            renderModalContent();
+        }
+
+        function openKitchenModal() {
+            const modal = document.getElementById('kitchenModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            renderModalContent();
+        }
+
+        function closeKitchenModal() {
+            const modal = document.getElementById('kitchenModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderModalContent() {
+            const body = document.getElementById('modalBody');
+            document.getElementById('modalMoney').textContent = `$${state.money}`;
+            document.getElementById('modalStarsBadge').textContent = `★ ${state.upgrades.stars} / 5`;
+
+            const specialDish = DISHES.find(d => d.id === state.specialOrderDishId);
+            document.getElementById('modalSpecialOrder').textContent = `${specialDish.icon} ${specialDish.name}`;
+
+            if (state.activeTab === 'recipes') {
+                body.innerHTML = DISHES.map(dish => {
+                    const ready = canCookDish(dish);
+                    const isSpecial = dish.id === state.specialOrderDishId;
+                    const price = calculateDishPrice(dish);
+                    const cookSec = (dish.cookTime / getCookSpeedMultiplier()).toFixed(1);
+
+                    const reqBadges = Object.entries(dish.recipe).map(([ingId, count]) => {
+                        const info = INGREDIENTS[ingId];
+                        const have = state.inventory[ingId] || 0;
+                        const ok = have >= count;
+                        return `
+                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold border ${ok ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200' : 'bg-red-950/60 border-red-500/40 text-red-200'}">
+                                <span>${info.icon}</span>
+                                <span>${info.name}: ${have}/${count}</span>
+                            </span>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="bg-[#3a2213] border-2 ${isSpecial ? 'border-yellow-400 shadow-lg shadow-yellow-500/10' : 'border-[#694023]'} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-2xl">${dish.icon}</span>
+                                    <h3 class="font-extrabold text-base text-amber-100">${dish.name}</h3>
+                                    ${isSpecial ? '<span class="bg-yellow-400 text-amber-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">🔥 ЗАМОВЛЕННЯ ГОСТЯ</span>' : ''}
+                                </div>
+                                <p class="text-xs text-amber-200/75">${dish.desc}</p>
+                                <div class="flex flex-wrap gap-1.5 pt-1">
+                                    ${reqBadges}
+                                </div>
+                            </div>
+                            <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 border-white/10 pt-2 sm:pt-0">
+                                <div class="text-right">
+                                    <div class="text-lg font-extrabold text-yellow-400">+$${price}</div>
+                                    <div class="text-[11px] text-amber-200/70">⏱️ ${cookSec} сек</div>
+                                </div>
+                                <button
+                                    onclick="startCookingDish('${dish.id}')"
+                                    ${(!ready || state.isCooking) ? 'disabled' : ''}
+                                    class="game-btn px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer ${ready && !state.isCooking ? 'bg-gradient-to-b from-lime-400 to-emerald-600 text-emerald-950 hover:from-lime-300' : 'bg-stone-700 text-stone-400 cursor-not-allowed opacity-60'}">
+                                    ${state.isCooking && state.cookingDish?.id === dish.id ? 'Готується...' : 'Приготувати'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                body.innerHTML = UPGRADES.map(upg => {
+                    const lvl = state.upgrades[upg.id];
+                    const isMax = lvl >= upg.maxLevel;
+                    const cost = Math.round(upg.baseCost * Math.pow(upg.costMult, lvl - 1));
+                    const canAfford = state.money >= cost;
+
+                    let dots = '';
+                    for (let i = 1; i <= upg.maxLevel; i++) {
+                        dots += `<span class="w-4 h-2 rounded-xs ${i <= lvl ? 'bg-amber-400' : 'bg-black/50 border border-white/15'}"></span>`;
+                    }
+
+                    return `
+                        <div class="bg-[#3a2213] border-2 border-[#694023] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-2xl">${upg.icon}</span>
+                                    <h3 class="font-extrabold text-base text-amber-100">${upg.name}</h3>
+                                    <span class="text-xs bg-black/40 px-2 py-0.5 rounded-md text-amber-300 font-bold">Рівень ${lvl}/${upg.maxLevel}</span>
+                                </div>
+                                <p class="text-xs text-amber-200/80">${upg.desc(lvl)}</p>
+                                <div class="flex gap-1 pt-1">${dots}</div>
+                            </div>
+                            <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                                ${isMax ? `
+                                    <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs font-extrabold">МАКСИМУМ</span>
+                                ` : `
+                                    <div class="text-base font-extrabold text-yellow-400">$${cost}</div>
+                                    <button
+                                        onclick="buyUpgrade('${upg.id}')"
+                                        ${!canAfford ? 'disabled' : ''}
+                                        class="game-btn px-4 py-2 rounded-xl font-extrabold text-xs cursor-pointer ${canAfford ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-amber-950 hover:from-amber-300' : 'bg-stone-700 text-stone-400 cursor-not-allowed opacity-60'}">
+                                        Покращити
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Оновити панель інвентарю внизу екрана
+        function renderInventoryUI() {
+            const container = document.getElementById('inventorySlots');
+            container.innerHTML = INGREDIENT_KEYS.map(key => {
+                const info = INGREDIENTS[key];
+                const count = state.inventory[key] || 0;
+                return `
+                    <div title="${info.name}" class="hotbar-slot relative w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0">
+                        <span class="text-xl sm:text-2xl ${count === 0 ? 'opacity-30 grayscale' : ''}">${info.icon}</span>
+                        <span class="pixel-font absolute bottom-0.5 right-1 text-[8px] sm:text-[9px] text-white drop-shadow-[0_1px_1px_rgba(0,0,0,1)]">
+                            x${count}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateTopHud() {
+            const stars = state.upgrades.stars;
+            document.getElementById('hudRestName').textContent = `THE 5 STARS ★${stars}`;
+            document.getElementById('hudMoney').textContent = `БАЛАНС: $${state.money}`;
+
+            const special = DISHES.find(d => d.id === state.specialOrderDishId);
+            document.getElementById('hudOrderHint').textContent = `Замовлення: ${special.icon} ${special.name}`;
+
+            // Зірки над інвентарем
+            const starContainer = document.getElementById('starRatingIcons');
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                html += `<span class="text-sm sm:text-base ${i <= stars ? 'text-yellow-400 drop-shadow' : 'text-stone-600'}">★</span>`;
+            }
+            starContainer.innerHTML = html;
+
+            // Смужка прогресу ресторану
+            const xpPct = Math.min(100, (state.dishesCooked % 5) * 20 + 20);
+            document.getElementById('barCookXp').style.width = `${xpPct}%`;
+        }
+
+        /**
+         * ============================================================================
+         * КЕРУВАННЯ ГРАВЦЕМ (КЛАВІАТУРА + КЛІК / ТАЧ ПО КАРТІ)
+         * ============================================================================
+         */
+        const keysPressed = {};
+
+        window.addEventListener('keydown', (e) => {
+            keysPressed[e.code] = true;
+            if (e.code === 'KeyE' || e.code === 'Space') {
+                e.preventDefault();
+                tryHarvestNearby();
+            }
+            if (e.code === 'KeyC') {
+                const modal = document.getElementById('kitchenModal');
+                if (modal.classList.contains('hidden')) openKitchenModal();
+                else closeKitchenModal();
+            }
+            if (e.code === 'Escape') {
+                closeKitchenModal();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keysPressed[e.code] = false;
+        });
+
+        // Клік / дотик по полотну: або клік по ресторану, або рух туди
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            sfx.init();
+
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+
+            // Якщо клікнули по будівлі ресторану "The 5 Stars"
+            if (Math.hypot(worldPos.x, worldPos.y) < 2.6) {
+                if (Math.hypot(state.player.x, state.player.y) < 4.5) {
+                    sfx.uiClick();
+                    openKitchenModal();
+                    return;
+                }
+            }
+
+            state.player.targetX = worldPos.x;
+            state.player.targetY = worldPos.y;
+            spawnParticles(worldPos.x, worldPos.y, '#fef08a', 4);
+        });
+
+        // Кнопки UI
+        document.getElementById('btnOpenKitchen').addEventListener('click', () => {
+            sfx.init();
+            sfx.uiClick();
+            openKitchenModal();
+        });
+        document.getElementById('btnCloseKitchen').addEventListener('click', () => {
+            sfx.uiClick();
+            closeKitchenModal();
+        });
+        document.getElementById('btnHarvestAction').addEventListener('click', () => {
+            sfx.init();
+            tryHarvestNearby();
+        });
+
+        document.getElementById('btnTeleportHome').addEventListener('click', () => {
+            sfx.init();
+            state.player.x = 2.2;
+            state.player.y = 2.2;
+            state.player.targetX = null;
+            state.player.targetY = null;
+            sfx.pickup();
+            addFloatingText(2.2, 2.2, '🏠 Біля ресторану!', '#fde047');
+        });
+
+        document.getElementById('btnSound').addEventListener('click', () => {
+            sfx.setEnabled(!sfx.enabled);
+            document.getElementById('soundIcon').textContent = sfx.enabled ? '🔊' : '🔇';
+            document.getElementById('soundLabel').textContent = sfx.enabled ? 'Звук' : 'Тиша';
+            if (sfx.enabled) sfx.uiClick();
+        });
+
+        document.getElementById('tabRecipes').addEventListener('click', () => {
+            sfx.uiClick();
+            state.activeTab = 'recipes';
+            document.getElementById('tabRecipes').className = 'px-4 py-2 rounded-t-xl font-bold text-sm bg-[#8c5832] text-white cursor-pointer transition';
+            document.getElementById('tabUpgrades').className = 'px-4 py-2 rounded-t-xl font-bold text-sm bg-[#331d10] text-amber-200/75 hover:text-white cursor-pointer transition';
+            renderModalContent();
+        });
+
+        document.getElementById('tabUpgrades').addEventListener('click', () => {
+            sfx.uiClick();
+            state.activeTab = 'upgrades';
+            document.getElementById('tabUpgrades').className = 'px-4 py-2 rounded-t-xl font-bold text-sm bg-[#8c5832] text-white cursor-pointer transition';
+            document.getElementById('tabRecipes').className = 'px-4 py-2 rounded-t-xl font-bold text-sm bg-[#331d10] text-amber-200/75 hover:text-white cursor-pointer transition';
+            renderModalContent();
+        });
+
+        document.getElementById('btnDismissWelcome').addEventListener('click', () => {
+            sfx.init();
+            sfx.uiClick();
+            document.getElementById('welcomeToast').style.display = 'none';
+        });
+
+        /**
+         * ============================================================================
+         * МІНІ-РАДАР (Нижній правий кут)
+         * ============================================================================
+         */
+        function renderRadar() {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            radarCtx.clearRect(0, 0, w, h);
+            radarCtx.fillStyle = '#294d20';
+            radarCtx.fillRect(0, 0, w, h);
+
+            // Контури континенту як на референсі
+            radarCtx.fillStyle = '#4e8a38';
+            radarCtx.beginPath();
+            radarCtx.arc(cx - 6, cy + 4, 28, 0, Math.PI * 2);
+            radarCtx.fill();
+
+            const range = 14;
+            const scale = (w / 2) / range;
+            const px = Math.round(state.player.x);
+            const py = Math.round(state.player.y);
+
+            // Відображення найближчих інгредієнтів на радарі
+            for (let gx = px - range; gx <= px + range; gx++) {
+                for (let gy = py - range; gy <= py + range; gy++) {
+                    const tile = getTileData(gx, gy);
+                    if (tile.terrain === 'water') {
+                        radarCtx.fillStyle = '#2563eb';
+                        radarCtx.fillRect(cx + (gx - state.player.x) * scale, cy + (gy - state.player.y) * scale, 2.5, 2.5);
+                    }
+                    if (hasActiveIngredient(gx, gy, tile)) {
+                        radarCtx.fillStyle = '#fde047';
+                        radarCtx.beginPath();
+                        radarCtx.arc(cx + (gx - state.player.x) * scale, cy + (gy - state.player.y) * scale, 2, 0, Math.PI * 2);
+                        radarCtx.fill();
+                    }
+                }
+            }
+
+            // Позначка ресторану "The 5 Stars" (або стрілка напрямку, якщо далеко)
+            const rx = (0 - state.player.x) * scale;
+            const ry = (0 - state.player.y) * scale;
+            const dist = Math.hypot(rx, ry);
+            const maxR = w / 2 - 7;
+            const clampedX = dist > maxR ? cx + (rx / dist) * maxR : cx + rx;
+            const clampedY = dist > maxR ? cy + (ry / dist) * maxR : cy + ry;
+
+            radarCtx.fillStyle = '#ef4444';
+            radarCtx.beginPath();
+            radarCtx.arc(clampedX, clampedY, 3.8, 0, Math.PI * 2);
+            radarCtx.fill();
+            radarCtx.strokeStyle = '#ffffff';
+            radarCtx.lineWidth = 1;
+            radarCtx.stroke();
+
+            // Гравець у центрі радара
+            radarCtx.fillStyle = '#facc15';
+            radarCtx.beginPath();
+            radarCtx.arc(cx, cy, 3, 0, Math.PI * 2);
+            radarCtx.fill();
+        }
+
+        /**
+         * ============================================================================
+         * ГОЛОВНИЙ ІГРОВИЙ ЦИКЛ (UPDATE + RENDER)
+         * ============================================================================
+         */
+        let lastTime = performance.now();
+        let fpsSmooth = 60;
+
+        function update(dt) {
+            const p = state.player;
+            const speedBonus = 1 + (state.upgrades.boots - 1) * 0.15;
+            const baseSpeed = 4.6 * speedBonus;
+
+            // Зчитування клавіатури (в ізометрії W/S/A/D рухають уздовж екранних осей)
+            let ix = 0;
+            let iy = 0;
+            if (keysPressed['KeyW'] || keysPressed['ArrowUp'])    { ix -= 1; iy -= 1; }
+            if (keysPressed['KeyS'] || keysPressed['ArrowDown'])  { ix += 1; iy += 1; }
+            if (keysPressed['KeyA'] || keysPressed['ArrowLeft'])  { ix -= 1; iy += 1; }
+            if (keysPressed['KeyD'] || keysPressed['ArrowRight']) { ix += 1; iy -= 1; }
+
+            if (ix !== 0 || iy !== 0) {
+                p.targetX = null;
+                p.targetY = null;
+                const len = Math.hypot(ix, iy);
+                p.vx = (ix / len) * baseSpeed;
+                p.vy = (iy / len) * baseSpeed;
+            } else if (p.targetX !== null && p.targetY !== null) {
+                const dx = p.targetX - p.x;
+                const dy = p.targetY - p.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0.15) {
+                    p.vx = (dx / dist) * baseSpeed;
+                    p.vy = (dy / dist) * baseSpeed;
+                } else {
+                    p.vx = 0;
+                    p.vy = 0;
+                    p.targetX = null;
+                    p.targetY = null;
+                }
+            } else {
+                p.vx = 0;
+                p.vy = 0;
+            }
+
+            // Прискорення на Shift
+            const isSprinting = (keysPressed['ShiftLeft'] || keysPressed['ShiftRight']) && (p.vx !== 0 || p.vy !== 0) && p.stamina > 5;
+            const sprintMult = isSprinting ? 1.45 : 1.0;
+
+            if (isSprinting) {
+                p.stamina = Math.max(0, p.stamina - dt * 28);
+            } else {
+                p.stamina = Math.min(100, p.stamina + dt * 18);
+            }
+            document.getElementById('barStamina').style.width = `${p.stamina}%`;
+
+            // Переміщення та колізія з глибокою водою (Нубік може ходити по мілководдю/берегу, але не запливає в глибину)
+            const nextX = p.x + p.vx * sprintMult * dt;
+            const nextY = p.y + p.vy * sprintMult * dt;
+            const nextTile = getTileData(Math.round(nextX), Math.round(nextY));
+
+            if (nextTile.terrain !== 'water') {
+                p.x = nextX;
+                p.y = nextY;
+            } else {
+                p.targetX = null;
+                p.targetY = null;
+            }
+
+            if (Math.hypot(p.vx, p.vy) > 0.1) {
+                p.walkCycle += dt * 13 * sprintMult;
+                if (p.vx - p.vy > 0.05) p.facing = 1;
+                if (p.vx - p.vy < -0.05) p.facing = -1;
+
+                // Звук кроків синхронно з анімацією ходьби Нубіка
+                const stepPhase = Math.floor(p.walkCycle / Math.PI);
+                if (stepPhase !== p.lastStepPhase) {
+                    p.lastStepPhase = stepPhase;
+                    const curStepTile = getTileData(Math.round(p.x), Math.round(p.y));
+                    sfx.step(curStepTile.terrain);
+                }
+            }
+
+            // Плавне слідування камери за Нубіком
+            state.camera.x += (p.x - state.camera.x) * Math.min(1, dt * 8);
+            state.camera.y += (p.y - state.camera.y) * Math.min(1, dt * 8);
+
+            // Прогрес готування на кухні
+            if (state.isCooking && state.cookingDish) {
+                const cookDuration = state.cookingDish.cookTime / getCookSpeedMultiplier();
+                state.cookingProgress += dt / cookDuration;
+                const pct = Math.min(100, Math.round(state.cookingProgress * 100));
+                document.getElementById('cookingProgressBar').style.width = `${pct}%`;
+                document.getElementById('cookingPercent').textContent = `${pct}%`;
+
+                if (state.cookingProgress >= 1) {
+                    finishCookingDish();
+                }
+            }
+
+            // Оновлення частинок
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.wx += pt.vx * dt;
+                pt.wy += pt.vy * dt;
+                pt.z += pt.vz * dt;
+                pt.vz -= 9.8 * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+
+            // Оновлення спливаючого тексту
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.wy -= dt * 0.7;
+                ft.life -= dt;
+                if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+            }
+
+            // Оновлення верхнього лівого Debug HUD
+            const curTile = getTileData(Math.round(p.x), Math.round(p.y));
+            const tempVal = curTile.biome === 'FOREST' ? '14.2C' : (curTile.biome === 'RIVER' ? '16.0C' : '21.4C');
+            const ramVal = (142.4 + Math.sin(performance.now() * 0.001) * 1.8).toFixed(2);
+            document.getElementById('hudFps').textContent = `FPS: ${fpsSmooth.toFixed(1)}`;
+            document.getElementById('hudRam').textContent = `RAM: ${ramVal} MB`;
+            document.getElementById('hudCoords').textContent = `XYZ: ${Math.round(p.x * 10)}, ${Math.round(p.y * 10)}, 0`;
+            document.getElementById('hudBiome').textContent = `BIOME: ${curTile.biome}`;
+            document.getElementById('hudTemp').textContent = `TEMP: ${tempVal}`;
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const cx = Math.floor(state.camera.x);
+            const cy = Math.floor(state.camera.y);
+            const radiusX = Math.ceil(canvas.width / TILE_W) + 6;
+            const radiusY = Math.ceil(canvas.height / TILE_H) + 6;
+            const scanRadius = Math.max(radiusX, radiusY);
+            const timeSec = performance.now() * 0.0018;
+
+            const renderables = [];
+
+            // 1. Малюємо шар землі та збираємо об'єкти для сортування глибини (Painter's Algorithm)
+            for (let sum = cx + cy - scanRadius; sum <= cx + cy + scanRadius; sum++) {
+                for (let gx = cx - scanRadius; gx <= cx + scanRadius; gx++) {
+                    const gy = sum - gx;
+                    if (Math.abs(gy - cy) > scanRadius) continue;
+
+                    const screen = worldToScreen(gx, gy);
+                    if (
+                        screen.x < -TILE_W * 2 || screen.x > canvas.width + TILE_W * 2 ||
+                        screen.y < -TILE_H * 4 || screen.y > canvas.height + TILE_H * 4
+                    ) {
+                        continue;
+                    }
+
+                    const tile = getTileData(gx, gy);
+                    drawIsoTile(screen.x, screen.y, gx, gy, tile.terrain);
+
+                    // Декорації (3 види дерев, кущі, камені, гриби)
+                    if (tile.prop) {
+                        renderables.push({
+                            depth: gx + gy,
+                            type: 'prop',
+                            prop: tile.prop,
+                            gx,
+                            gy,
+                            sx: screen.x,
+                            sy: screen.y
+                        });
+                    }
+
+                    // Інгредієнти для збору
+                    if (hasActiveIngredient(gx, gy, tile)) {
+                        const dist = Math.hypot(gx - state.player.x, gy - state.player.y);
+                        renderables.push({
+                            depth: gx + gy + 0.1,
+                            type: 'ingredient',
+                            ingId: tile.ingredient,
+                            dist,
+                            sx: screen.x,
+                            sy: screen.y
+                        });
+                    }
+                }
+            }
+
+            // 2. Додаємо ресторан "The 5 Stars" у центр (0,0)
+            const restScreen = worldToScreen(0, 0);
+            if (
+                restScreen.x > -200 && restScreen.x < canvas.width + 200 &&
+                restScreen.y > -250 && restScreen.y < canvas.height + 250
+            ) {
+                renderables.push({
+                    depth: 0.2,
+                    type: 'restaurant',
+                    sx: restScreen.x,
+                    sy: restScreen.y
+                });
+            }
+
+            // 3. Додаємо гравця Нубіка
+            const playerScreen = worldToScreen(state.player.x, state.player.y);
+            renderables.push({
+                depth: state.player.x + state.player.y + 0.15,
+                type: 'player',
+                sx: playerScreen.x,
+                sy: playerScreen.y
+            });
+
+            // 4. Сортуємо всі об'єкти за ізометричною глибиною
+            renderables.sort((a, b) => a.depth - b.depth);
+
+            for (const obj of renderables) {
+                if (obj.type === 'prop') {
+                    const windSway = Math.sin(timeSec + obj.gx * 0.6 + obj.gy * 0.4) * 1.6;
+                    if (obj.prop === 'tree_pine') drawPineTree(obj.sx, obj.sy, windSway);
+                    else if (obj.prop === 'tree_oak') drawOakTree(obj.sx, obj.sy, windSway);
+                    else if (obj.prop === 'tree_maple') drawMapleTree(obj.sx, obj.sy, windSway);
+                    else if (obj.prop === 'bush') drawBush(obj.sx, obj.sy);
+                    else if (obj.prop === 'rock') drawRock(obj.sx, obj.sy);
+                    else if (obj.prop === 'mushroom') drawMushroom(obj.sx, obj.sy);
+                } else if (obj.type === 'ingredient') {
+                    drawIngredientNode(obj.sx, obj.sy, obj.ingId, obj.dist);
+                } else if (obj.type === 'restaurant') {
+                    drawRestaurant(obj.sx, obj.sy);
+                } else if (obj.type === 'player') {
+                    drawNoobik(obj.sx, obj.sy);
+                }
+            }
+
+            // 5. Частинки ефектів
+            for (const pt of state.particles) {
+                const s = worldToScreen(pt.wx, pt.wy);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(s.x - 2, s.y - Math.max(0, pt.z) * 10 - 2, 4, 4);
+            }
+
+            // 6. Спливаючі підписи (+1 М'ясо, +$48 тощо)
+            for (const ft of state.floatingTexts) {
+                const s = worldToScreen(ft.wx, ft.wy);
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+                ctx.font = 'bold 13px Rubik, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000000';
+                ctx.fillText(ft.text, s.x + 1, s.y - 29);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, s.x, s.y - 30);
+                ctx.restore();
+            }
+
+            // 7. Вказівник напрямку до ресторану, якщо Нубік відійшов далеко
+            const distHome = Math.hypot(state.player.x, state.player.y);
+            if (distHome > 8) {
+                const angle = Math.atan2(restScreen.y - canvas.height / 2, restScreen.x - canvas.width / 2);
+                const r = Math.min(canvas.width, canvas.height) * 0.34;
+                const ix = canvas.width / 2 + Math.cos(angle) * r;
+                const iy = canvas.height / 2 + Math.sin(angle) * r;
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(28, 16, 8, 0.85)';
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(ix - 48, iy - 14, 96, 28, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 11px Rubik, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`🏠 ${Math.round(distHome)}м`, ix, iy + 4);
+                ctx.restore();
+            }
+
+            renderRadar();
+        }
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            if (dt > 0) {
+                fpsSmooth = fpsSmooth * 0.9 + (1 / dt) * 0.1;
+            }
+
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Запуск гри після завантаження сторінки
+        window.onload = function () {
+            renderInventoryUI();
+            updateTopHud();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
